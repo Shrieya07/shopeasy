@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ShopEasy</title>
+<style>body{font-family:system-ui,sans-serif;margin:0 auto;max-width:860px;padding:16px;background:#f6f7fb;color:#222}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}.card{background:#fff;border-radius:10px;padding:14px;margin-bottom:10px}
+button{background:#4f46e5;color:#fff;border:0;border-radius:6px;padding:8px 12px;margin:3px;cursor:pointer}input{padding:8px;margin:3px}.msg{color:#b91c1c}</style></head>
+<body><div id="root">Loading...</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script>
+var API="https://shop-api-production-29cfea7b.up.railway.app/api";
+var h=React.createElement,useState=React.useState,useEffect=React.useEffect;
+function App(){
+  var a=useState(null),user=a[0],setUser=a[1];
+  var b=useState([]),products=b[0],setProducts=b[1];
+  var c=useState({}),cart=c[0],setCart=c[1];
+  var d=useState([]),orders=d[0],setOrders=d[1];
+  var e=useState(""),msg=e[0],setMsg=e[1];
+  var f=useState({email:"",password:""}),form=f[0],setForm=f[1];
+  var g=useState(false),busy=g[0],setBusy=g[1];
+  function call(path,body,t){
+    var headers={"Content-Type":"application/json"};
+    if(t)headers.Authorization="Bearer "+t;
+    return fetch(API+path,{method:body?"POST":"GET",headers:headers,body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error);return j;});});
+  }
+  function fail(x){setMsg(x.message);}
+  useEffect(function(){call("/products").then(setProducts).catch(fail);},[]);
+  function sign(path){call(path,form).then(function(u){setUser(u);setMsg("");return call("/orders",null,u.token).then(setOrders);}).catch(fail);}
+  function add(id,n){var next=Object.assign({},cart);next[id]=Math.min(10,(next[id]||0)+n);if(next[id]<1)delete next[id];setCart(next);}
+  function order(){
+    if(!user)return setMsg("Please log in to place an order");
+    setBusy(true);
+    call("/orders",{items:Object.keys(cart).map(function(id){return{id:id,qty:cart[id]};})},user.token)
+      .then(function(o){setOrders([o].concat(orders));setCart({});setMsg("Order placed!");}).catch(fail).then(function(){setBusy(false);});
+  }
+  function field(k,type){return h("input",{type:type,placeholder:k,value:form[k],onChange:function(ev){var n=Object.assign({},form);n[k]=ev.target.value;setForm(n);}});}
+  function btn(label,fn,off){return h("button",{onClick:fn,disabled:off},label);}
+  var total=products.reduce(function(s,p){return s+p.price*(cart[p._id]||0);},0);
+  return h("div",null,h("h1",null,"ShopEasy"),
+    h("div",{className:"card"},user?h("div",null,user.email,btn("Log out",function(){setUser(null);setOrders([]);setCart({});})):h("div",null,field("email","email"),field("password","password"),btn("Log in",function(){sign("/login");}),btn("Register",function(){sign("/register");}))),
+    h("p",{className:"msg"},msg),
+    h("h2",null,"Products"),h("div",{className:"grid"},products.map(function(p){return h("div",{className:"card",key:p._id},h("h3",null,p.name),h("p",null,"₹"+p.price),btn("Add to cart",function(){add(p._id,1);}));})),
+    h("h2",null,"Cart"),h("div",{className:"card"},Object.keys(cart).length?null:"Your cart is empty",
+      products.filter(function(p){return cart[p._id];}).map(function(p){return h("div",{key:p._id},p.name+" × "+cart[p._id],btn("+",function(){add(p._id,1);}),btn("−",function(){add(p._id,-1);}));}),
+      h("h3",null,"Total: ₹"+total),btn("Place order",order,busy||!total)),
+    h("h2",null,"My orders"),user?orders.map(function(o){return h("div",{className:"card",key:o._id||o.createdAt},h("b",null,o.status+" · ₹"+o.total),h("div",null,o.items.map(function(i){return i.name+" × "+i.qty;}).join(", ")),h("small",null,new Date(o.createdAt).toLocaleString()));}):h("p",null,"Log in to see your orders"));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script></body></html>
